@@ -46,7 +46,7 @@ export function formatTimeAmPm(hours: number, minutes: number): string {
 export function isReminderDue(reminder: Reminder, now: Date): boolean {
   if (reminder.completed) return false;
 
-  const parsed = parseReminderTime(reminder.time);
+  const parsed = parseReminderTime(reminder.time || reminder.time_str || '');
   if (!parsed) return false;
 
   const currentTotal = now.getHours() * 60 + now.getMinutes();

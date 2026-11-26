@@ -101,7 +101,7 @@ export const MemoryJournalModal: React.FC<MemoryJournalModalProps> = ({
   const [isDictating, setIsDictating] = useState(false);
   const [dictationField, setDictationField] = useState<'content' | 'title' | null>(null);
   const [dictationLang, setDictationLang] = useState<string>(
-    currentLanguage === 'as' ? 'as-IN' : currentLanguage === 'bn' ? 'bn-IN' : currentLanguage === 'hi' ? 'hi-IN' : 'en-IN'
+    currentLanguage === 'as' ? 'as-IN' : (currentLanguage as string) === 'bn' ? 'bn-IN' : currentLanguage === 'hi' ? 'hi-IN' : 'en-IN'
   );
   const [dictationInterim, setDictationInterim] = useState('');
 
@@ -198,7 +198,7 @@ export const MemoryJournalModal: React.FC<MemoryJournalModalProps> = ({
     
     const textToSpeak = customPrompt || (
       currentLanguage === 'as' ? defaultAssamese :
-      currentLanguage === 'bn' ? defaultBengali :
+      (currentLanguage as string) === 'bn' ? defaultBengali :
       currentLanguage === 'hi' ? defaultHindi : defaultEnglish
     );
 

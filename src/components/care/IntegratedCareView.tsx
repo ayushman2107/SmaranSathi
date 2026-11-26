@@ -115,26 +115,7 @@ export const IntegratedCareView: React.FC<IntegratedCareViewProps> = ({
         const data = await res.json();
         setMedications((prev) => [...prev, data.medication]);
         if (onAddReminder && data.reminder) {
-          onAddReminder({
-            user_id: user.id,
-            type: 'medication',
-            title: `${medName.trim()} (${dosage.trim() || '1 Tablet'})`,
-            time: timeStr,
-            recurrence: 'daily',
-            instructions: purpose.trim() ? `Purpose: ${purpose.trim()}. Take as prescribed.` : 'Take as prescribed by caregiver.',
-            created_by: isCaregiver ? effectiveCaregiverName : user.name,
-            priority: 'high',
-            audio_chime: true,
-            spoken_prompt: `Time for your medicine: ${medName.trim()}, ${dosage.trim() || 'one tablet'} at ${timeStr}.`,
-            is_caregiver_scheduled: isCaregiver,
-            source: isCaregiver ? 'caregiver' : 'patient',
-            caregiver_id: isCaregiver ? (user.connected_caregiver_id || 'caregiver') : undefined,
-            caregiver_name: isCaregiver ? effectiveCaregiverName : undefined,
-            medication_name: medName.trim(),
-            dosage: dosage.trim() || '1 Tablet',
-            frequency: `${timing.charAt(0).toUpperCase() + timing.slice(1)} Daily`,
-            scheduled_times: [timeStr]
-          });
+          onAddReminder(data.reminder);
         }
         setIsAddingMed(false);
         setMedName('');

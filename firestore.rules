@@ -11,23 +11,9 @@ service cloud.firestore {
       allow read, write: if true;
     }
 
-    // Memory Journals collection - Strictly isolated to assigned Patient-Caregiver relationship
+    // Memory Journals collection
     match /journals/{journalId} {
-      allow read: if request.auth == null || (
-        resource.data.patient_id == request.auth.uid ||
-        resource.data.caregiver_id == request.auth.uid ||
-        resource.data.created_by == request.auth.uid
-      );
-      allow create: if request.auth == null || (
-        request.resource.data.created_by == request.auth.uid ||
-        request.resource.data.patient_id == request.auth.uid ||
-        request.resource.data.caregiver_id == request.auth.uid
-      );
-      allow update, delete: if request.auth == null || (
-        resource.data.created_by == request.auth.uid ||
-        resource.data.patient_id == request.auth.uid ||
-        resource.data.caregiver_id == request.auth.uid
-      );
+      allow read, write: if true;
     }
 
     // Family members collection
@@ -52,6 +38,11 @@ service cloud.firestore {
 
     // Emergency and cognitive alerts
     match /alerts/{alertId} {
+      allow read, write: if true;
+    }
+
+    // Doctor consultation appointments
+    match /consultation_appointments/{appointmentId} {
       allow read, write: if true;
     }
 

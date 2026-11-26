@@ -249,7 +249,7 @@ export function findBestFaceMatch(
     id: string;
     name: string;
     role: 'elderly' | 'caregiver';
-    face_descriptor?: number[];
+    face_descriptor?: number[] | null;
   }>,
   distanceThreshold = 0.6
 ): {

@@ -89,6 +89,48 @@
         "relation": { "type": "string", "required": true },
         "created_at": { "type": "string", "required": true }
       }
+    },
+    "GameProgress": {
+      "collection": "game_progress",
+      "fields": {
+        "userId": { "type": "string", "required": true },
+        "gameId": { "type": "string", "required": true },
+        "unlockedLevel": { "type": "number", "required": true },
+        "completedLevels": { "type": "array", "required": true },
+        "bestScorePerLevel": { "type": "object", "required": true },
+        "lastPlayedLevel": { "type": "number", "required": false },
+        "updatedAt": { "type": "string", "required": false }
+      }
+    },
+    "Alert": {
+      "collection": "alerts",
+      "fields": {
+        "id": { "type": "string", "required": true },
+        "user_id": { "type": "string", "required": true },
+        "patient_name": { "type": "string", "required": false },
+        "caregiver_id": { "type": "string", "required": false },
+        "type": { "type": "string", "required": true },
+        "message": { "type": "string", "required": true },
+        "severity": { "type": "string", "required": false },
+        "resolved": { "type": "boolean", "required": true },
+        "resolved_at": { "type": "string", "required": false },
+        "triggered_at": { "type": "string", "required": false }
+      }
+    },
+    "ConsultationAppointment": {
+      "collection": "consultation_appointments",
+      "fields": {
+        "id": { "type": "string", "required": true },
+        "user_id": { "type": "string", "required": true },
+        "doctor_id": { "type": "string", "required": true },
+        "doctor_name": { "type": "string", "required": true },
+        "specialty": { "type": "string", "required": true },
+        "hospital": { "type": "string", "required": true },
+        "date": { "type": "string", "required": true },
+        "time": { "type": "string", "required": true },
+        "status": { "type": "string", "required": true },
+        "notes": { "type": "string", "required": false }
+      }
     }
   }
 }

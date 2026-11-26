@@ -345,6 +345,10 @@ export interface MedicationSchedule {
   purpose: string;
   taken_today: boolean;
   last_taken_at?: string;
+  created_by?: string;
+  is_caregiver_scheduled?: boolean;
+  caregiver_id?: string;
+  caregiver_name?: string;
 }
 
 export interface ConsultationDoctor {

@@ -55,15 +55,20 @@ export const db = (() => {
 
   try {
     if (typeof window !== 'undefined') {
-      return initializeFirestore(app, {
-        experimentalForceLongPolling: true,
-        ignoreUndefinedProperties: true,
-      }, dbId);
+      return dbId
+        ? initializeFirestore(app, {
+            experimentalForceLongPolling: true,
+            ignoreUndefinedProperties: true,
+          }, dbId)
+        : initializeFirestore(app, {
+            experimentalForceLongPolling: true,
+            ignoreUndefinedProperties: true,
+          });
     }
-    return getFirestore(app, dbId);
+    return dbId ? getFirestore(app, dbId) : getFirestore(app);
   } catch (e) {
     // If already initialized, retrieve existing Firestore instance
-    return getFirestore(app, dbId);
+    return dbId ? getFirestore(app, dbId) : getFirestore(app);
   }
 })();
 

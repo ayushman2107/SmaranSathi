@@ -1235,7 +1235,7 @@ CLINICAL PRESCRIPTION RULES:
 3. If the patient has high accuracy (>85%) and quick response (<4.5s), suggest "sequence_recall", "simple_calculation", or "simple_puzzle" or increase difficulty to "medium" to stimulate neuroplasticity.
 4. Provide a warm, uplifting encouragement message for the senior, an exact voice prompt for text-to-speech audio, and a practical actionable tip for the caregiver.`;
 
-    const candidateModels = ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-3.1-flash-lite'];
+    const candidateModels = ['gemini-4-hydrogen', 'gemini-3.1-flash-lite'];
     let responseText: string | null = null;
     let successfulModel: string | null = null;
 
@@ -1251,7 +1251,7 @@ CLINICAL PRESCRIPTION RULES:
               properties: {
                 recommended_game_type: {
                   type: Type.STRING,
-                  description: 'Must be exactly one of: memory_match, sequence_recall, picture_recognition, simple_puzzle, face_match'
+                  description: 'Must be exactly one of: memory_match, sequence_recall, picture_recognition, simple_puzzle, face_match, simple_calculation'
                 },
                 recommended_game_title: {
                   type: Type.STRING,
@@ -1397,6 +1397,7 @@ app.post('/api/auth/login', (req: Request, res: Response) => {
       (u.name.toLowerCase() === cleanId ||
        u.phone === cleanId ||
        u.caregiver_code?.toLowerCase() === cleanId ||
+       u.patient_id?.toLowerCase() === cleanId ||
        u.id.toLowerCase() === cleanId) &&
       u.pin === String(pin).trim()
     );
@@ -1415,6 +1416,7 @@ app.post('/api/auth/login', (req: Request, res: Response) => {
       u.name.toLowerCase() === cleanId ||
       u.phone === cleanId ||
       u.caregiver_code?.toLowerCase() === cleanId ||
+      u.patient_id?.toLowerCase() === cleanId ||
       u.id.toLowerCase() === cleanId
     );
     if (user) {
@@ -1870,6 +1872,7 @@ app.get('/api/reminders', (req: Request, res: Response) => {
 
 app.post('/api/reminders', (req: Request, res: Response) => {
   const { 
+    id,
     user_id, 
     type, 
     title, 
@@ -1880,28 +1883,52 @@ app.post('/api/reminders', (req: Request, res: Response) => {
     scheduled_date,
     priority,
     audio_chime,
-    spoken_prompt
+    spoken_prompt,
+    is_caregiver_scheduled,
+    caregiver_id,
+    caregiver_name,
+    medication_name,
+    dosage,
+    frequency,
+    scheduled_times,
+    source
   } = req.body;
   if (!user_id || !title || !time) {
     return res.status(400).json({ error: 'Missing required reminder fields' });
   }
 
+  const reminderId = id || `rem-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`;
+  const existingIdx = reminders.findIndex(r => r.id === reminderId);
   const newReminder: Reminder = {
-    id: `rem-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
+    id: reminderId,
     user_id,
     type: type || 'medication',
     title,
     time,
     recurrence: recurrence || 'daily',
     instructions: instructions || '',
-    completed: false,
+    completed: existingIdx >= 0 ? reminders[existingIdx].completed : false,
     created_by: created_by || 'Caregiver',
-    created_at: new Date().toISOString(),
+    created_at: existingIdx >= 0 ? reminders[existingIdx].created_at : new Date().toISOString(),
     scheduled_date: scheduled_date || new Date().toISOString().split('T')[0],
     priority: priority || 'medium',
     audio_chime: audio_chime !== undefined ? audio_chime : true,
-    spoken_prompt: spoken_prompt || title
+    spoken_prompt: spoken_prompt || title,
+    ...(is_caregiver_scheduled !== undefined ? { is_caregiver_scheduled } : {}),
+    ...(caregiver_id ? { caregiver_id } : {}),
+    ...(caregiver_name ? { caregiver_name } : {}),
+    ...(medication_name ? { medication_name } : {}),
+    ...(dosage ? { dosage } : {}),
+    ...(frequency ? { frequency } : {}),
+    ...(scheduled_times ? { scheduled_times } : {}),
+    ...(source ? { source } : {})
   };
+
+  if (existingIdx >= 0) {
+    reminders[existingIdx] = newReminder;
+    saveRemindersToDisk(reminders);
+    return res.json({ success: true, reminder: newReminder });
+  }
 
   reminders.push(newReminder);
   saveRemindersToDisk(reminders);
@@ -2318,8 +2345,8 @@ app.post('/api/journal/transcribe', async (req: Request, res: Response) => {
     });
   }
 
-  const modelsToTry = ['gemini-2.5-flash', 'gemini-1.5-flash'];
-  for (const modelName of modelsToTry) {
+  const jsonModelsToTry = ['gemini-4-hydrogen', 'gemini-3.1-flash-lite'];
+  for (const modelName of jsonModelsToTry) {
     try {
       const response = await ai.models.generateContent({
         model: modelName,
@@ -2368,6 +2395,34 @@ Respond with a JSON object with:
     }
   }
 
+  try {
+    const transcribeRes = await ai.models.generateContent({
+      model: 'gemini-3.5-transcribe',
+      contents: {
+        parts: [
+          {
+            inlineData: {
+              mimeType: detectedMime.split(';')[0],
+              data: base64
+            }
+          },
+          { text: 'Transcribe this audio recording verbatim.' }
+        ]
+      }
+    });
+    if (transcribeRes && transcribeRes.text) {
+      return res.json({
+        success: true,
+        transcript: transcribeRes.text.trim(),
+        title: "Spoken Memory Story",
+        emotion: 'nostalgic',
+        detected_language: language_hint || 'Regional'
+      });
+    }
+  } catch (err: any) {
+    console.warn('Gemini audio transcribe failed on gemini-3.5-transcribe:', err?.message || err);
+  }
+
   return res.json({
     success: true,
     transcript: "Spoken audio memory recorded.",
@@ -2380,12 +2435,15 @@ Respond with a JSON object with:
 // 2. Medication Management System Endpoints
 app.get('/api/medications/:userId', (req: Request, res: Response) => {
   const { userId } = req.params;
-  const list = medicationSchedules.filter(m => m.user_id === userId);
+  const user = users.find(u => u.id === userId || (u.patient_id && u.patient_id === userId));
+  const list = medicationSchedules.filter(
+    m => m.user_id === userId || (user && (m.user_id === user.id || (user.patient_id && m.user_id === user.patient_id)))
+  );
   res.json({ medications: list });
 });
 
 app.post('/api/medications', (req: Request, res: Response) => {
-  const { user_id, med_name, dosage, timing, time_str, purpose, created_by } = req.body;
+  const { user_id, med_name, dosage, timing, time_str, purpose, created_by, is_caregiver_scheduled, caregiver_id, caregiver_name } = req.body;
   if (!user_id || !med_name) {
     return res.status(400).json({ error: 'User ID and medication name are required' });
   }
@@ -2398,7 +2456,11 @@ app.post('/api/medications', (req: Request, res: Response) => {
     timing: timing || 'morning',
     time_str: time_str || '08:00 AM',
     purpose: purpose || 'Health Maintenance',
-    taken_today: false
+    taken_today: false,
+    created_by: created_by || 'Assigned Caregiver',
+    is_caregiver_scheduled: Boolean(is_caregiver_scheduled),
+    ...(caregiver_id ? { caregiver_id } : {}),
+    ...(caregiver_name ? { caregiver_name } : {})
   };
 
   medicationSchedules.push(newMed);
@@ -2418,7 +2480,15 @@ app.post('/api/medications', (req: Request, res: Response) => {
     scheduled_date: new Date().toISOString().split('T')[0],
     priority: 'high',
     audio_chime: true,
-    spoken_prompt: `Time for your medicine: ${med_name}, ${dosage || 'one tablet'} at ${time_str || '08:00 AM'}.`
+    spoken_prompt: `Time for your medicine: ${med_name}, ${dosage || 'one tablet'} at ${time_str || '08:00 AM'}.`,
+    is_caregiver_scheduled: Boolean(is_caregiver_scheduled),
+    source: is_caregiver_scheduled ? 'caregiver' : 'patient',
+    ...(caregiver_id ? { caregiver_id } : {}),
+    ...(caregiver_name ? { caregiver_name } : {}),
+    medication_name: med_name,
+    dosage: dosage || '1 Tablet',
+    frequency: `${String(timing || 'morning').charAt(0).toUpperCase() + String(timing || 'morning').slice(1)} Daily`,
+    scheduled_times: [time_str || '08:00 AM']
   };
   reminders.push(matchingReminder);
   saveRemindersToDisk(reminders);
@@ -2519,6 +2589,9 @@ app.get('/api/consultations/appointments/:userId', (req: Request, res: Response)
 
 app.post('/api/consultations/book', (req: Request, res: Response) => {
   const { user_id, doctor_id, date, time, notes } = req.body;
+  if (!user_id || !doctor_id || !date || !time) {
+    return res.status(400).json({ error: 'user_id, doctor_id, date, and time are required' });
+  }
   const doctor = consultationDoctors.find(d => d.id === doctor_id);
   if (!doctor) {
     return res.status(404).json({ error: 'Doctor not found' });
@@ -2607,7 +2680,9 @@ app.get('/api/consultations/clinical-summary/:userId', (req: Request, res: Respo
   const { userId } = req.params;
   const user = users.find(u => u.id === userId || u.patient_id === userId);
   const userSessions = getUserSessions(userId);
-  const userMeds = medicationSchedules.filter(m => m.user_id === userId);
+  const userMeds = medicationSchedules.filter(
+    m => m.user_id === userId || (user && (m.user_id === user.id || (user.patient_id && m.user_id === user.patient_id)))
+  );
   const recommendation = computeAIRecommendation(userId);
   const analysis = analyzePatientGamingPerformance(userId);
 

@@ -70,7 +70,7 @@ export const FaceLoginModal: React.FC<FaceLoginModalProps> = ({
   onUpdateUser,
   initialMode = 'login',
   targetEnrollUser = null,
-}) => {
+}: FaceLoginModalProps) => {
   const [mode, setMode] = useState<'login' | 'enroll'>(initialMode);
   const [selectedUserToEnroll, setSelectedUserToEnroll] = useState<User | null>(targetEnrollUser);
   const [enrollPin, setEnrollPin] = useState('');

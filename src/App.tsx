@@ -503,45 +503,6 @@ export default function App() {
     }
   }, [currentUser?.id, currentUser?.role, currentUser?.caregiver_code, users.length]);
 
-  // Real-time live synchronization for Caregiver: updates dashboard immediately as patient plays
-  useEffect(() => {
-    if (!currentUser || currentUser.role !== 'caregiver') return;
-
-    const patientIds = Array.from(assignedPatientIds) as string[];
-    if (patientIds.length === 0) return;
-
-    const unsubscribe = subscribeToPatientGameSessions(patientIds, (newSessions) => {
-      if (newSessions && newSessions.length > 0) {
-        for (const s of newSessions) {
-          persistGameSessionLocally(s);
-        }
-
-        // Sync to backend and refresh active patient view
-        fetch('/api/game-sessions/sync', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ sessions: newSessions })
-        })
-          .then(() => {
-            if (selectedPatientId) {
-              loadPatientData(selectedPatientId);
-            }
-          })
-          .catch(() => {
-            if (selectedPatientId) {
-              const localSessions = getLocallySavedGameSessions(selectedPatientId);
-              if (localSessions.length > 0) {
-                const clientTrends = computeClientSideTrends(localSessions);
-                setTrendData(clientTrends);
-              }
-            }
-          });
-      }
-    });
-
-    return () => unsubscribe();
-  }, [currentUser?.id, currentUser?.role, assignedPatientIds, selectedPatientId]);
-
   // Real-time appointment listener for Patient & Caregiver
   useEffect(() => {
     if (!currentUser) return;
@@ -596,6 +557,7 @@ export default function App() {
     const matched = users.find((u) => {
       if (u.role !== 'elderly') return false;
       if (u.id.toLowerCase() === clean) return true;
+      if (u.patient_id && u.patient_id.toLowerCase() === clean) return true;
       if (u.name.toLowerCase().includes(clean)) return true;
       if (u.phone && u.phone.toLowerCase().includes(clean)) return true;
       return false;
@@ -830,6 +792,11 @@ export default function App() {
     return assignedPatients.find((u) => u.id === selectedPatientId) || (assignedPatients.length > 0 ? assignedPatients[0] : null);
   }, [currentUser, isElderly, assignedPatients, selectedPatientId]);
 
+  const assignedPatientsKey = useMemo(
+    () => assignedPatients.map((p) => p.id).sort().join(','),
+    [assignedPatients]
+  );
+
   // Auto-select active patient for caregiver if none selected or selected patient is not in list
   useEffect(() => {
     if (currentUser?.role === 'caregiver' && assignedPatients.length > 0) {
@@ -839,7 +806,7 @@ export default function App() {
         loadPatientData(defaultPatientId);
       }
     }
-  }, [currentUser?.role, currentUser?.id, assignedPatients, selectedPatientId]);
+  }, [currentUser?.role, currentUser?.id, assignedPatientsKey, selectedPatientId]);
 
   // Trigger SOS Alert (internal backend & state update)
   const handleTriggerSOS = async () => {
@@ -966,7 +933,7 @@ export default function App() {
       unsubscribe();
       clearInterval(pollInterval);
     };
-  }, [currentUser, assignedPatients]);
+  }, [currentUser?.id, currentUser?.role, assignedPatientsKey]);
 
   // Real-time listener for Game Sessions and Cognitive Telemetry for Caregiver & Patient dashboards
   useEffect(() => {
@@ -975,7 +942,7 @@ export default function App() {
     // Which patient IDs to listen to
     const targetPatientIds = currentUser.role === 'elderly' 
       ? [currentUser.id] 
-      : assignedPatients.map((p) => p.id);
+      : (assignedPatientsKey ? assignedPatientsKey.split(',') : []);
 
     if (targetPatientIds.length === 0 && currentUser.role === 'caregiver') {
       return;
@@ -984,13 +951,22 @@ export default function App() {
     const unsubscribe = subscribeToPatientGameSessions(
       targetPatientIds,
       (incomingSessions) => {
-        // Find which patient to refresh
+        if (incomingSessions && incomingSessions.length > 0) {
+          for (const s of incomingSessions) {
+            persistGameSessionLocally(s);
+          }
+          fetch('/api/game-sessions/sync', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ sessions: incomingSessions })
+          }).catch(() => {});
+        }
+
         const activeTargetId = currentUser.role === 'elderly' 
           ? currentUser.id 
           : (selectedPatientId || targetPatientIds[0]);
 
         if (activeTargetId) {
-          // Re-fetch patient trends and recommendations in real time
           fetch(`/api/performance-trends/${activeTargetId}`)
             .then((res) => res.json())
             .then((trend) => {
@@ -998,7 +974,12 @@ export default function App() {
                 setTrendData(trend);
               }
             })
-            .catch(() => {});
+            .catch(() => {
+              const localSessions = getLocallySavedGameSessions(activeTargetId);
+              if (localSessions.length > 0) {
+                setTrendData(computeClientSideTrends(localSessions));
+              }
+            });
 
           fetch(`/api/ai/recommendation/${activeTargetId}`)
             .then((res) => res.json())
@@ -1033,7 +1014,7 @@ export default function App() {
       unsubscribe();
       clearInterval(trendPollInterval);
     };
-  }, [currentUser?.id, currentUser?.role, selectedPatientId, assignedPatients.length]);
+  }, [currentUser?.id, currentUser?.role, selectedPatientId, assignedPatientsKey]);
 
   /**
    * Dedicated triggerSOS function called on confirmation from FloatingSOSButton.
@@ -1114,15 +1095,15 @@ export default function App() {
   };
 
   // Add Reminder (Caregiver - Persisted in Firebase)
-  const handleAddReminder = async (newRem: Omit<Reminder, 'id' | 'created_at' | 'completed'>) => {
+  const handleAddReminder = async (newRem: Omit<Reminder, 'id' | 'created_at' | 'completed'> & { id?: string; created_at?: string; completed?: boolean }) => {
     const reminderWithId: Reminder = {
       ...newRem,
-      id: `rem-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
-      created_at: new Date().toISOString(),
-      completed: false,
+      id: newRem.id || `rem-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
+      created_at: newRem.created_at || new Date().toISOString(),
+      completed: newRem.completed ?? false,
     };
 
-    setReminders((prev) => [...prev, reminderWithId]);
+    setReminders((prev) => [...prev.filter((r) => r.id !== reminderWithId.id), reminderWithId]);
     saveReminderToFirebase(reminderWithId).catch(() => {});
 
     try {
