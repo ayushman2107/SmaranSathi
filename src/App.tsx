@@ -206,6 +206,7 @@ export default function App() {
   const [activeAlarmReminder, setActiveAlarmReminder] = useState<Reminder | null>(null);
   const [isAlarmModalOpen, setIsAlarmModalOpen] = useState<boolean>(false);
   const [showPatientWelcomeModal, setShowPatientWelcomeModal] = useState<boolean>(false);
+  const [loginWelcomeName, setLoginWelcomeName] = useState<string | null>(null);
   const triggeredKeysRef = useRef<Set<string>>(new Set());
 
   // Continuous background checker to sound alarms when reminder times arrive
@@ -565,6 +566,10 @@ export default function App() {
     }
     setActiveGame(null);
     setIsFamilyAlbumOpen(false);
+    setLoginWelcomeName(user.name);
+    setTimeout(() => {
+      setLoginWelcomeName((prev) => (prev === user.name ? null : prev));
+    }, 5000);
 
     // Keep users state synced
     setUsers((prev) => {
@@ -1232,6 +1237,17 @@ export default function App() {
         patientName={currentPatientUser?.name || currentUser.name}
         contactName={assignedCaregiverName}
       />
+
+      {loginWelcomeName && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed top-20 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-2xl bg-white border-2 border-[#47D6B6] shadow-lg flex items-center gap-2.5 text-sm sm:text-base font-black text-[#1E293B]"
+        >
+          <span className="text-xl" aria-hidden="true">😊</span>
+          <span>Welcome, {loginWelcomeName}!</span>
+        </div>
+      )}
 
       {/* Main Container */}
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 md:py-8">

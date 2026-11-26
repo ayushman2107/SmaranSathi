@@ -979,7 +979,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
               />
               <div className="flex-1 min-w-0">
                 <h3 className="text-xl font-black text-white truncate">
-                  {t.welcome_back} {rememberedUser.name}!
+                  {t.welcome_back} {rememberedUser.name}! 😊
                 </h3>
                 <p className="text-xs font-bold text-white/90 truncate">
                   {rememberedUser.role === 'elderly' ? '👵 Senior Citizen' : '🩺 Caregiver'} · PIN: ••••
@@ -1210,6 +1210,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                     <span>Opening Session...</span>
                   ) : (
                     <>
+                      <span aria-hidden="true">😊</span>
                       <span>{t.enter_smaran_sathi}</span>
                       <ArrowRight className="w-5 h-5 text-white" />
                     </>
@@ -1605,6 +1606,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                     <span>Verifying Credentials...</span>
                   ) : (
                     <>
+                      <span aria-hidden="true">😊</span>
                       <span>Access Caregiver Dashboard</span>
                       <ArrowRight className="w-5 h-5 text-white" />
                     </>

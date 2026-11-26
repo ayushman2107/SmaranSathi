@@ -129,7 +129,7 @@ export const PatientWelcomeHindiModal: React.FC<PatientWelcomeHindiModalProps> =
                 </span>
               </div>
               <h3 className="text-xl sm:text-2xl font-black text-white mt-1">
-                अस्पताल पोर्टल में आपका स्वागत है
+                अस्पताल पोर्टल में आपका स्वागत है 😊
               </h3>
             </div>
           </div>
@@ -155,7 +155,7 @@ export const PatientWelcomeHindiModal: React.FC<PatientWelcomeHindiModalProps> =
           <div className="text-center sm:text-left border-b border-slate-100 pb-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-2xl sm:text-3xl font-black text-blue-950 tracking-tight">
-                नमस्ते, <span className="text-blue-600">{patientName}</span> जी
+                नमस्ते, <span className="text-blue-600">{patientName}</span> जी 😊
               </h2>
               <button
                 onClick={handleSpeak}
